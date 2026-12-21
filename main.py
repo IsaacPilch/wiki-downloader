@@ -5,18 +5,20 @@ from dotenv import load_dotenv
 from bs4 import BeautifulSoup
 
 start_time = time.time()
-load_dotenv()
+load_dotenv(override=True)
 
 
 
-if(not os.path.isfile(".env")):
+if(not os.path.isfile("./.env")):
     print("\033[0;31mno .env file detected! \na new .env file has been automatically created. \nplease look at it and follow the instructions. \033[0m")
-    with open(".env","w") as envFile:
+    with open("./.env","w") as envFile:
         envFile.write("""#as per wikipedia policy, all bot requests must specify the operator's name and a way to contact them
 #(https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)
 NAME=
 CONTACT_INFO=
 
+#specify a path to a folder where the articles will be saved 
+ARTICLES_PATH=
 #should the program try to overwrite files with the same name as a file it plans to create? (True or False)
 OVERWRITE_FILES= True
 #should the program include the references and bibliography sections? (True or False)
@@ -28,16 +30,17 @@ STARTING_VALUE= 0
 ENDING_VALUE= -1""")
     exit()
 elif(os.getenv("NAME") in ("",None) or os.getenv("CONTACT_INFO") in ("",None) or os.getenv("OVERWRITE_FILES") in ("",None)
-      or os.getenv("INCLUDE_REFERENCES") in ("",None) or os.getenv("STARTING_VALUE") in ("",None) or os.getenv("ENDING_VALUE") in ("",None)):
+      or os.getenv("INCLUDE_REFERENCES") in ("",None) or os.getenv("STARTING_VALUE") in ("",None) or os.getenv("ENDING_VALUE") in ("",None) or os.getenv("ARTICLES_PATH") in ("",None)):
     #print("as per wikipedia policy, all bot requests must specify the operator's name and a way to contact them \n(https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy)")
     #print("to avoid getting asked about this every time, make a .env file in this directory with these lines:\nNAME=name here\nCONTACT=contact info here\n")
     print("\033[0;31ma required environment variable was not detected!\nplease look at the .env file and follow the instructions. \033[0m")
     exit()
 
-replace_files_during_creation = os.getenv("OVERWRITE_FILES")
-include_references = os.getenv("INCLUDE_REFERENCES")
+replace_files_during_creation = os.getenv("OVERWRITE_FILES")=="True"
+include_references = os.getenv("INCLUDE_REFERENCES")=="True"
 starting_value = int(os.getenv("STARTING_VALUE"))
 ending_value = int(os.getenv("ENDING_VALUE"))
+articles_folder_location=os.path.join(os.getenv("ARTICLES_PATH"),"articles")
 
 headers = {'User-Agent': f'downloaderbot-{os.getenv("NAME")}/1.0 ({os.getenv("CONTACT_INFO")})'}
 
@@ -45,7 +48,7 @@ headers = {'User-Agent': f'downloaderbot-{os.getenv("NAME")}/1.0 ({os.getenv("CO
 def make_links():
     """generates a links file from the list of vital articles"""
     textOfSite=requests.get("https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/List_of_all_articles",headers=headers).text
-    with open("articles/links.txt","w",encoding="utf-8") as linksFile: 
+    with open(os.path.join(articles_folder_location,"links.txt"),"w",encoding="utf-8") as linksFile: 
         linksList=re.findall(r'rel="mw:WikiLink" href=".+?"',textOfSite)
         for i in range(4,len(linksList)):
             linksFile.write(Html.unescape(linksList[i][24:-1]+"\n"))
@@ -88,7 +91,7 @@ def trim_using_bs4(linkSoup):
 
 def build_articles(startingValue):
     """takes an existing list of links and makes pages from each one"""
-    with open("articles/links.txt","r",encoding="utf-8") as linksFile:
+    with open(os.path.join(articles_folder_location,"links.txt"),"r",encoding="utf-8") as linksFile:
         #reads & sanitizes links from the links file
         linksList=linksFile.readlines()
         for i in range(startingValue,len(linksList)):
@@ -97,9 +100,9 @@ def build_articles(startingValue):
         #main loop; fetches the article, makes the file, and trims/fixes up the contents
         for i in range(startingValue,len(linksList)):
             link=linksList[i]
-            if(replace_files_during_creation or not os.path.isfile(("articles/"+link[30:])+".html")):
+            if(replace_files_during_creation or not os.path.isfile((os.path.join(articles_folder_location,link[30:]+".html")))):
                 print(str(i)+": "+link.strip())
-                with open(("articles/"+link[30:])+".html","w",encoding="utf-8") as currentLink:
+                with open(os.path.join(articles_folder_location,link[30:]+".html"),"w",encoding="utf-8") as currentLink:
                     rawCurrentLink=requests.get(link.strip(),headers=headers).text #initial text from the page
                     
                     linkSoup=BeautifulSoup(rawCurrentLink, "html.parser")
@@ -167,21 +170,21 @@ def build_articles(startingValue):
 
 
 
-if(not os.path.isdir("articles")):
-   os.mkdir("articles")
-   print("articles folder made")
+if(not os.path.isdir(articles_folder_location)):
+    os.mkdir(articles_folder_location)
+    print("articles folder made")
 else:
     print("articles folder exists")
 
-if(not os.path.isfile("articles/common.css")):
-    with open("articles/common.css","w") as cssFile:
+if(not os.path.isfile(os.path.join(articles_folder_location,"common.css"))):
+    with open(os.path.join(articles_folder_location,"common.css"),"w") as cssFile:
             cssFile.write(r"""img, .thumbimage{height: fit-content; max-height: 100px; width:100%;} table, figure, .thumbinner{border: 1px solid black;} figure{max-width: fit-content; width: 20%;} a{color: darkred; text-decoration: none;} a:hover{text-decoration: underline;} a:link.wl,a:visited.wl {color: revert;}""")
     print("css file made")
 else:
     print("css file exists")
 
 
-if (not os.path.isfile("articles/links.txt")):
+if (not os.path.isfile(os.path.join(articles_folder_location,"links.txt"))):
     make_links()
     print("links file made")
 else:
@@ -192,4 +195,3 @@ try:
     build_articles(starting_value)
 except KeyboardInterrupt:
         print(f"keyboard interrupt - time elapsed: {round(time.time() - start_time,2)}s")
-
