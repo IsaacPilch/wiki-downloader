@@ -48,7 +48,7 @@ headers = {'User-Agent': f'downloaderbot-{os.getenv("NAME")}/1.0 ({os.getenv("CO
 def make_links():
     """generates a links file from the list of vital articles"""
     textOfSite=requests.get("https://en.wikipedia.org/wiki/Wikipedia:Vital_articles/List_of_all_articles",headers=headers).text
-    with open(os.path.join(articles_folder_location,"links.txt"),"w",encoding="utf-8") as linksFile: 
+    with open("links.txt","w",encoding="utf-8") as linksFile: 
         linksList=re.findall(r'rel="mw:WikiLink" href=".+?"',textOfSite)
         for i in range(4,len(linksList)):
             linksFile.write(Html.unescape(linksList[i][24:-1]+"\n"))
@@ -91,7 +91,7 @@ def trim_using_bs4(linkSoup):
 
 def build_articles(startingValue):
     """takes an existing list of links and makes pages from each one"""
-    with open(os.path.join(articles_folder_location,"links.txt"),"r",encoding="utf-8") as linksFile:
+    with open("links.txt","r",encoding="utf-8") as linksFile:
         #reads & sanitizes links from the links file
         linksList=linksFile.readlines()
         for i in range(startingValue,len(linksList)):
@@ -108,7 +108,7 @@ def build_articles(startingValue):
                     linkSoup=BeautifulSoup(rawCurrentLink, "html.parser")
 
                     #writing the header
-                    currentLink.write('<!DOCTYPE html>\n<link rel="stylesheet" href="common.css">\n')
+                    currentLink.write('<!DOCTYPE html>\n<link rel="stylesheet" href="~common.css">\n')
 
                     #extracting, preparing, and writing the table of contents
                     tocSoup=linkSoup.find(id="mw-panel-toc-list") 
@@ -176,22 +176,23 @@ if(not os.path.isdir(articles_folder_location)):
 else:
     print("articles folder exists")
 
-if(not os.path.isfile(os.path.join(articles_folder_location,"common.css"))):
-    with open(os.path.join(articles_folder_location,"common.css"),"w") as cssFile:
+if(not os.path.isfile(os.path.join(articles_folder_location,"~common.css"))):
+    with open(os.path.join(articles_folder_location,"~common.css"),"w") as cssFile:
             cssFile.write(r"""img, .thumbimage{height: fit-content; max-height: 100px; width:100%;} table, figure, .thumbinner{border: 1px solid black;} figure{max-width: fit-content; width: 20%;} a{color: darkred; text-decoration: none;} a:hover{text-decoration: underline;} a:link.wl,a:visited.wl {color: revert;}""")
     print("css file made")
 else:
     print("css file exists")
 
 
-if (not os.path.isfile(os.path.join(articles_folder_location,"links.txt"))):
-    make_links()
-    print("links file made")
+if (not os.path.isfile("links.txt")):
+    if(input("\033[0;33mno links.txt file exists in this directory. generate a links file from wikipedia's list of vital articles? (y/n) \033[0m").strip()=="y"):
+        make_links()
+    print("links file made ")
 else:
     print("links file exists")
        
 try:
-    print("building articles...")
+    print("\nbuilding articles...")
     build_articles(starting_value)
 except KeyboardInterrupt:
         print(f"keyboard interrupt - time elapsed: {round(time.time() - start_time,2)}s")
