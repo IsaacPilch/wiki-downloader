@@ -100,9 +100,13 @@ def build_articles(startingValue):
         #main loop; fetches the article, makes the file, and trims/fixes up the contents
         for i in range(startingValue,len(linksList)):
             link=linksList[i]
-            if(replace_files_during_creation or not os.path.isfile((os.path.join(articles_folder_location,link[30:]+".html")))):
+            #make a directory for the starting letter if needed
+            if(not os.path.isdir(os.path.join(articles_folder_location,link[30:31]))):
+                os.mkdir(os.path.join(articles_folder_location,link[30:31]))
+
+            if(replace_files_during_creation or not os.path.isfile((os.path.join(articles_folder_location,link[30:31],link[30:]+".html")))):
                 print(str(i)+": "+link.strip())
-                with open(os.path.join(articles_folder_location,link[30:]+".html"),"w",encoding="utf-8") as currentLink:
+                with open(os.path.join(articles_folder_location,link[30:31],link[30:]+".html"),"w",encoding="utf-8") as currentLink:
                     rawCurrentLink=requests.get(link.strip(),headers=headers).text #initial text from the page
                     
                     linkSoup=BeautifulSoup(rawCurrentLink, "html.parser")
@@ -111,11 +115,14 @@ def build_articles(startingValue):
                     currentLink.write('<!DOCTYPE html>\n<link rel="stylesheet" href="~common.css">\n')
 
                     #extracting, preparing, and writing the table of contents
-                    tocSoup=linkSoup.find(id="mw-panel-toc-list") 
-                    tocSoup=tocSoup.find_all("a",class_="vector-toc-link")[1:]
-                    for section in tocSoup:
-                        currentLink.write(re.sub(r'<a.*?(href=.*?)>\n<div class="vector-toc-text">\n<span class="vector-toc-numb">(.*)<.*?\n<span>(.*?)<.*\n.*\n.*',r'<a class="wl" \g<1>>\g<2> - \g<3></a>&#9;',str(section))+"\n")
-                    currentLink.write("<br><br><h1>"+link[30:]+"<hr></h1><br>")
+                    try:
+                        tocSoup=linkSoup.find(id="mw-panel-toc-list") 
+                        tocSoup=tocSoup.find_all("a",class_="vector-toc-link")[1:]
+                        for section in tocSoup:
+                            currentLink.write(re.sub(r'<a.*?(href=.*?)>\n<div class="vector-toc-text">\n<span class="vector-toc-numb">(.*)<.*?\n<span>(.*?)<.*\n.*\n.*',r'<a class="wl" \g<1>>\g<2> - \g<3></a>&#9;',str(section))+"\n")
+                        currentLink.write("<br><br><h1>"+link[30:]+"<hr></h1><br>")
+                    except:
+                        currentLink.write("(This article has no table of contents!)")
 
                     #taking only the content part of the page 
                     linkSoup=linkSoup.find("div",{"id":"mw-content-text"}) 
